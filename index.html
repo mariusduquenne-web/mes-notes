@@ -10,23 +10,63 @@
       --navy-logo: #050b18;
       --navy-hover: #0d1a33;
       --orange-accent: #ff6a1a;
+      --orange-glow: rgba(255, 106, 26, 0.35);
     }
-    .bg-navy {
+    body {
+      background-color: #f8f9fc;
+      background-image:
+        radial-gradient(circle at 0% 0%, rgba(255, 138, 76, 0.16) 0%, transparent 28%),
+        radial-gradient(circle at 100% 65%, rgba(255, 106, 26, 0.18) 0%, transparent 32%);
+      background-attachment: fixed;
+    }
+    .bg-navy { background-color: var(--navy-logo); }
+    .hover\:bg-navy-light:hover { background-color: var(--navy-hover); }
+    .border-navy { border-color: var(--navy-logo); }
+    .text-navy { color: var(--navy-logo); }
+    .btn-navy-glow {
       background-color: var(--navy-logo);
+      color: #ffffff;
+      box-shadow: 0 4px 14px -2px var(--orange-glow), 0 0 0 1px rgba(255, 106, 26, 0.25);
     }
-    .hover\:bg-navy-light:hover {
+    .btn-navy-glow:hover {
       background-color: var(--navy-hover);
+      box-shadow: 0 6px 18px -2px rgba(255, 106, 26, 0.48), 0 0 0 1px rgba(255, 106, 26, 0.4);
     }
-    .border-navy {
-      border-color: var(--navy-logo);
+    .tab-active-glow {
+      background-color: var(--navy-logo);
+      color: #ffffff;
+      border-bottom: 2px solid var(--orange-accent);
+      box-shadow: 0 4px 12px -3px rgba(255, 106, 26, 0.38);
     }
-    .text-navy {
-      color: var(--navy-logo);
+    .pinned-card {
+      border-left: 4px solid var(--orange-accent) !important;
+      box-shadow: 0 8px 22px -8px rgba(255, 106, 26, 0.28), 0 2px 6px rgba(5, 11, 24, 0.04);
+    }
+    .bottom-wave {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 110px;
+      pointer-events: none;
+      z-index: 0;
     }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen">
-  <div id="app"></div>
+<body class="text-slate-900 min-h-screen relative">
+  <!-- Vagues décoratives inspirées de la maquette -->
+  <svg class="bottom-wave" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="waveOrange" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#ff8a4c" stop-opacity="0.35" />
+        <stop offset="100%" stop-color="#ff4d1a" stop-opacity="0.65" />
+      </linearGradient>
+    </defs>
+    <path d="M0,70 C280,120 640,20 1020,75 C1220,105 1360,55 1440,30 L1440,120 L0,120 Z" fill="url(#waveOrange)" />
+    <path d="M0,85 C320,130 700,45 1080,90 C1280,115 1380,80 1440,65 L1440,120 L0,120 Z" fill="#050b18" />
+  </svg>
+
+  <div id="app" class="relative z-10 pb-24"></div>
 
   <script>
     const NOTES_KEY = 'mes_notes_local_items_v1';
@@ -45,7 +85,7 @@
       {
         id: 'note-1',
         title: 'Bienvenue dans Mes Notes',
-        content: 'Tes notes privées restent dans ton navigateur. Tu peux aussi créer un espace partagé dans l’onglet « Partagées ».',
+        content: 'Tes notes sont enregistrées dans ton navigateur. Tu peux les modifier, les épingler ou ajouter des rappels.',
         category_id: 'cat-idees',
         importance: 'medium',
         is_pinned: true,
@@ -71,7 +111,7 @@
       activeTab: 'mine', // mine | quick | shared
       viewMode: 'grid', // grid | calendar
       calYear: nowInit.getFullYear(),
-      calMonth: nowInit.getMonth(), // 0..11
+      calMonth: nowInit.getMonth(),
       search: '',
       filterCategory: 'all',
       filterImportance: 'all',
@@ -112,19 +152,15 @@
 
     function renderAppLogo() {
       return `
-        <svg viewBox="0 0 100 100" class="w-10 h-10 rounded-xl shadow-sm shrink-0" aria-label="Logo Mes Notes">
-          <defs>
-            <linearGradient id="nRibbonGrad" x1="15%" y1="15%" x2="85%" y2="85%">
-              <stop offset="0%" stop-color="#ffd15c" />
-              <stop offset="45%" stop-color="#ff6a1a" />
-              <stop offset="100%" stop-color="#e62e00" />
-            </linearGradient>
-          </defs>
-          <rect width="100" height="100" rx="22" fill="#050b18" />
-          <path d="M24 76 L24 28 Q24 22 30 22 L38 22 L38 76 Z" fill="url(#nRibbonGrad)" />
-          <path d="M24 28 Q24 22 32 22 L76 68 Q76 78 68 78 L24 34 Z" fill="url(#nRibbonGrad)" />
-          <path d="M62 22 L70 22 Q76 22 76 28 L76 76 L62 76 Z" fill="url(#nRibbonGrad)" />
-        </svg>
+        <div class="w-11 h-11 rounded-xl overflow-hidden shadow-md bg-navy shrink-0 ring-1 ring-orange-500/30 flex items-center justify-center">
+          <img
+            src="logo.png"
+            alt="Logo Mes Notes"
+            class="w-full h-full object-cover"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+          />
+          <div style="display:none;" class="w-full h-full items-center justify-center font-extrabold text-xl bg-navy text-orange-500">N</div>
+        </div>
       `;
     }
 
@@ -147,9 +183,7 @@
       const jsonStr = JSON.stringify(spaceObj);
       const bytes = new TextEncoder().encode(jsonStr);
       let binary = '';
-      for (let i = 0; i < bytes.length; i++) {
-        binary += String.fromCharCode(bytes[i]);
-      }
+      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
       return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     }
 
@@ -160,11 +194,8 @@
       while (base64.length % 4) base64 += '=';
       const binary = atob(base64);
       const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) {
-        bytes[i] = binary.charCodeAt(i);
-      }
-      const jsonStr = new TextDecoder().decode(bytes);
-      const parsed = JSON.parse(jsonStr);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const parsed = JSON.parse(new TextDecoder().decode(bytes));
       if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.notes)) {
         throw new Error('Format invalide');
       }
@@ -211,9 +242,7 @@
       let createdDate = nowIso;
       if (state.defaultDate) {
         const chosen = new Date(`${state.defaultDate}T12:00:00`);
-        if (!Number.isNaN(chosen.getTime())) {
-          createdDate = chosen.toISOString();
-        }
+        if (!Number.isNaN(chosen.getTime())) createdDate = chosen.toISOString();
       }
 
       const payload = {
@@ -233,31 +262,19 @@
       const activeSpace = getActiveSpace();
       if (state.activeTab === 'shared' && activeSpace) {
         if (state.editingNoteId) {
-          activeSpace.notes = activeSpace.notes.map((n) =>
-            n.id === state.editingNoteId ? { ...n, ...payload } : n
-          );
+          activeSpace.notes = activeSpace.notes.map((n) => (n.id === state.editingNoteId ? { ...n, ...payload } : n));
         } else {
-          activeSpace.notes.unshift({
-            ...payload,
-            id: 'shared-note-' + Date.now(),
-            created_date: createdDate,
-          });
+          activeSpace.notes.unshift({ ...payload, id: 'shared-note-' + Date.now(), created_date: createdDate });
         }
         const code = encodeSpacePayload(activeSpace);
         state.lastGeneratedCode = code;
         state.lastGeneratedLink = buildShareLink(code);
-        state.shareFeedback = 'Note enregistrée dans l’espace partagé. Pense à renvoyer le code/lien mis à jour si tu veux partager ta version.';
+        state.shareFeedback = 'Note enregistrée dans l’espace partagé. Pense à renvoyer le code/lien mis à jour.';
       } else {
         if (state.editingNoteId) {
-          state.notes = state.notes.map((n) =>
-            n.id === state.editingNoteId ? { ...n, ...payload } : n
-          );
+          state.notes = state.notes.map((n) => (n.id === state.editingNoteId ? { ...n, ...payload } : n));
         } else {
-          state.notes.unshift({
-            ...payload,
-            id: 'note-' + Date.now(),
-            created_date: createdDate,
-          });
+          state.notes.unshift({ ...payload, id: 'note-' + Date.now(), created_date: createdDate });
         }
       }
 
@@ -283,13 +300,9 @@
     function toggleFlag(id, field) {
       const activeSpace = getActiveSpace();
       if (state.activeTab === 'shared' && activeSpace) {
-        activeSpace.notes = activeSpace.notes.map((n) =>
-          n.id === id ? { ...n, [field]: !n[field], updated_date: new Date().toISOString() } : n
-        );
+        activeSpace.notes = activeSpace.notes.map((n) => (n.id === id ? { ...n, [field]: !n[field], updated_date: new Date().toISOString() } : n));
       } else {
-        state.notes = state.notes.map((n) =>
-          n.id === id ? { ...n, [field]: !n[field], updated_date: new Date().toISOString() } : n
-        );
+        state.notes = state.notes.map((n) => (n.id === id ? { ...n, [field]: !n[field], updated_date: new Date().toISOString() } : n));
       }
       saveState();
       render();
@@ -313,15 +326,9 @@
       const firstOfMonth = new Date(state.calYear, state.calMonth, 1);
       const lastOfMonth = new Date(state.calYear, state.calMonth + 1, 0);
       const daysInMonth = lastOfMonth.getDate();
-
       const startWeekdayMondayFirst = (firstOfMonth.getDay() + 6) % 7;
       const prevMonthLastDay = new Date(state.calYear, state.calMonth, 0).getDate();
-
-      const monthLabel = firstOfMonth.toLocaleDateString('fr-FR', {
-        month: 'long',
-        year: 'numeric',
-      });
-
+      const monthLabel = firstOfMonth.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
       const todayKey = toLocalDateKey(new Date());
 
       const notesByDay = {};
@@ -334,32 +341,29 @@
       const cells = [];
       for (let i = startWeekdayMondayFirst - 1; i >= 0; i--) {
         const dayNum = prevMonthLastDay - i;
-        const dObj = new Date(state.calYear, state.calMonth - 1, dayNum);
-        cells.push({ dateObj: dObj, dayNum, inMonth: false });
+        cells.push({ dateObj: new Date(state.calYear, state.calMonth - 1, dayNum), dayNum, inMonth: false });
       }
       for (let d = 1; d <= daysInMonth; d++) {
-        const dObj = new Date(state.calYear, state.calMonth, d);
-        cells.push({ dateObj: dObj, dayNum: d, inMonth: true });
+        cells.push({ dateObj: new Date(state.calYear, state.calMonth, d), dayNum: d, inMonth: true });
       }
       while (cells.length % 7 !== 0) {
         const nextDay = cells.length - (startWeekdayMondayFirst + daysInMonth) + 1;
-        const dObj = new Date(state.calYear, state.calMonth + 1, nextDay);
-        cells.push({ dateObj: dObj, dayNum: nextDay, inMonth: false });
+        cells.push({ dateObj: new Date(state.calYear, state.calMonth + 1, nextDay), dayNum: nextDay, inMonth: false });
       }
 
       const dayHeaders = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 
       return `
-        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="bg-white/95 backdrop-blur border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-sm space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <span class="text-lg">📅</span>
               <h2 class="text-base sm:text-lg font-bold text-navy capitalize">${escapeHTML(monthLabel)}</h2>
             </div>
             <div class="flex items-center gap-1.5">
-              <button onclick="shiftMonth(-1)" class="w-8 h-8 rounded-lg border border-slate-200 hover:bg-slate-50 text-sm font-medium text-navy" title="Mois précédent">&lt;</button>
-              <button onclick="goToTodayMonth()" class="px-3 h-8 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-navy">Aujourd’hui</button>
-              <button onclick="shiftMonth(1)" class="w-8 h-8 rounded-lg border border-slate-200 hover:bg-slate-50 text-sm font-medium text-navy" title="Mois suivant">&gt;</button>
+              <button onclick="shiftMonth(-1)" class="w-8 h-8 rounded-full border border-slate-200 hover:bg-slate-50 text-sm font-medium text-navy">&lt;</button>
+              <button onclick="goToTodayMonth()" class="px-3.5 h-8 rounded-full border border-slate-200 hover:bg-slate-50 text-xs font-medium text-navy">Aujourd’hui</button>
+              <button onclick="shiftMonth(1)" class="w-8 h-8 rounded-full border border-slate-200 hover:bg-slate-50 text-sm font-medium text-navy">&gt;</button>
             </div>
           </div>
 
@@ -368,60 +372,36 @@
           </div>
 
           <div class="grid grid-cols-7 gap-2">
-            ${cells
-              .map((cell) => {
-                const key = toLocalDateKey(cell.dateObj);
-                const isToday = key === todayKey;
-                const dayNotes = notesByDay[key] || [];
-                return `
-                  <div
-                    onclick="openEditor(null, '${key}')"
-                    class="min-h-[92px] sm:min-h-[108px] rounded-xl p-2 border transition cursor-pointer flex flex-col justify-between ${
-                      isToday
-                        ? 'border-navy border-2 bg-white'
-                        : cell.inMonth
-                        ? 'border-slate-200 bg-white hover:bg-slate-50'
-                        : 'border-slate-100 bg-slate-50/80 text-slate-400 hover:bg-slate-100/70'
-                    }"
-                  >
-                    <div class="flex items-center justify-between gap-1">
-                      <span class="text-xs font-semibold ${
-                        isToday
-                          ? 'w-6 h-6 rounded-full bg-navy text-white inline-flex items-center justify-center'
-                          : cell.inMonth
-                          ? 'text-navy'
-                          : 'text-slate-400'
-                      }">${cell.dayNum}</span>
-                      ${dayNotes.length ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-orange-50 text-orange-700 font-medium">${dayNotes.length}</span>` : ''}
-                    </div>
-
-                    <div class="mt-1 space-y-1 overflow-y-auto max-h-20">
-                      ${dayNotes
-                        .map((n) => {
-                          const dotColor =
-                            n.importance === 'high'
-                              ? 'bg-rose-500'
-                              : n.importance === 'low'
-                              ? 'bg-emerald-500'
-                              : 'bg-orange-500';
-                          return `
-                            <button
-                              type="button"
-                              onclick="event.stopPropagation(); openEditor('${n.id}');"
-                              class="w-full text-left text-[11px] px-1.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200/80 text-navy truncate flex items-center gap-1"
-                              title="${escapeHTML(n.title || 'Sans titre')}"
-                            >
-                              <span class="w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}"></span>
-                              <span class="truncate">${escapeHTML(n.title || 'Sans titre')}</span>
-                            </button>
-                          `;
-                        })
-                        .join('')}
-                    </div>
+            ${cells.map((cell) => {
+              const key = toLocalDateKey(cell.dateObj);
+              const isToday = key === todayKey;
+              const dayNotes = notesByDay[key] || [];
+              return `
+                <div onclick="openEditor(null, '${key}')" class="min-h-[92px] sm:min-h-[108px] rounded-2xl p-2 border transition cursor-pointer flex flex-col justify-between ${
+                  isToday
+                    ? 'border-navy border-2 bg-white shadow-sm'
+                    : cell.inMonth
+                    ? 'border-slate-200 bg-white hover:bg-slate-50'
+                    : 'border-slate-100 bg-slate-50/70 text-slate-400'
+                }">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-xs font-semibold ${isToday ? 'w-6 h-6 rounded-full bg-navy text-white inline-flex items-center justify-center' : cell.inMonth ? 'text-navy' : 'text-slate-400'}">${cell.dayNum}</span>
+                    ${dayNotes.length ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-orange-50 text-orange-700 font-semibold">${dayNotes.length}</span>` : ''}
                   </div>
-                `;
-              })
-              .join('')}
+                  <div class="mt-1 space-y-1 overflow-y-auto max-h-20">
+                    ${dayNotes.map((n) => {
+                      const dotColor = n.importance === 'high' ? 'bg-rose-500' : n.importance === 'low' ? 'bg-emerald-500' : 'bg-orange-500';
+                      return `
+                        <button type="button" onclick="event.stopPropagation(); openEditor('${n.id}');" class="w-full text-left text-[11px] px-1.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-navy truncate flex items-center gap-1">
+                          <span class="w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}"></span>
+                          <span class="truncate">${escapeHTML(n.title || 'Sans titre')}</span>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
           </div>
         </div>
       `;
@@ -436,22 +416,14 @@
         render();
         return;
       }
-
       const includeSharedOnly = form.includeSharedOnly.checked;
       const sourceNotes = state.notes.filter((n) => !n.is_quick && (!includeSharedOnly || n.is_shared));
-      const spaceNotes = sourceNotes.map((n, idx) => ({
-        ...n,
-        id: 'sp-' + Date.now() + '-' + idx,
-        updated_date: new Date().toISOString(),
-      }));
-
       const newSpace = {
         id: 'space-' + Date.now(),
         name,
-        notes: spaceNotes,
+        notes: sourceNotes.map((n, idx) => ({ ...n, id: 'sp-' + Date.now() + '-' + idx, updated_date: new Date().toISOString() })),
         updated_date: new Date().toISOString(),
       };
-
       state.spaces.unshift(newSpace);
       state.activeSpaceId = newSpace.id;
       const code = encodeSpacePayload(newSpace);
@@ -472,13 +444,9 @@
           notes: Array.isArray(decoded.notes) ? decoded.notes : [],
           updated_date: new Date().toISOString(),
         };
-
         const existingIndex = state.spaces.findIndex((s) => s.id === spaceObj.id);
-        if (existingIndex >= 0) {
-          state.spaces[existingIndex] = spaceObj;
-        } else {
-          state.spaces.unshift(spaceObj);
-        }
+        if (existingIndex >= 0) state.spaces[existingIndex] = spaceObj;
+        else state.spaces.unshift(spaceObj);
         state.activeSpaceId = spaceObj.id;
         const cleanCode = encodeSpacePayload(spaceObj);
         state.lastGeneratedCode = cleanCode;
@@ -498,8 +466,7 @@
       if (!inputVal) return;
       try {
         const maybeUrl = new URL(inputVal);
-        const paramCode = maybeUrl.searchParams.get('space');
-        joinSharedSpaceWithCode(paramCode || inputVal);
+        joinSharedSpaceWithCode(maybeUrl.searchParams.get('space') || inputVal);
       } catch {
         joinSharedSpaceWithCode(inputVal);
       }
@@ -527,9 +494,6 @@
           state.shareFeedback = `Sélectionne et copie manuellement le texte ci-dessous.`;
           render();
         });
-      } else {
-        state.shareFeedback = `Sélectionne et copie manuellement le texte ci-dessous.`;
-        render();
       }
     }
 
@@ -560,13 +524,7 @@
       state.notes = state.notes.map((n) => {
         if (n.id !== id) return n;
         const text = n.content || n.title || '';
-        return {
-          ...n,
-          is_quick: false,
-          title: text.slice(0, 80) || 'Note',
-          content: text.length > 80 ? text : '',
-          updated_date: new Date().toISOString(),
-        };
+        return { ...n, is_quick: false, title: text.slice(0, 80) || 'Note', content: text.length > 80 ? text : '', updated_date: new Date().toISOString() };
       });
       saveState();
       render();
@@ -623,28 +581,29 @@
     function renderNoteCard(n) {
       const cat = getCategory(n.category_id);
       const badge = cat ? `${escapeHTML(cat.icon || '📁')} ${escapeHTML(cat.name)}` : 'Sans catégorie';
+      const pinnedClass = n.is_pinned ? 'pinned-card' : 'shadow-sm border-slate-200/90';
       return `
-        <article class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-3">
+        <article class="bg-white/95 backdrop-blur border rounded-2xl p-4 flex flex-col justify-between gap-3 transition hover:shadow-md ${pinnedClass}">
           <div>
             <div class="flex items-start justify-between gap-2 mb-2">
-              <h3 class="font-semibold text-navy break-words">
+              <h3 class="font-bold text-navy break-words leading-snug">
                 ${n.is_pinned ? '📌 ' : ''}${escapeHTML(n.title || 'Sans titre')}
               </h3>
-              <span class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 shrink-0">${badge}</span>
+              <span class="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 shrink-0 font-medium">${badge}</span>
             </div>
             ${
               state.displayMode !== 'compact'
-                ? `<p class="text-sm text-slate-600 whitespace-pre-wrap break-words line-clamp-4">${escapeHTML(n.content || '')}</p>`
+                ? `<p class="text-sm text-slate-600 whitespace-pre-wrap break-words line-clamp-4 leading-relaxed">${escapeHTML(n.content || '')}</p>`
                 : ''
             }
           </div>
-          <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs text-slate-500">
-            <span>Priorité : ${escapeHTML(n.importance || 'medium')}</span>
+          <div class="flex items-center justify-between pt-2.5 border-t border-slate-100 text-xs text-slate-500">
+            <span>Priorité : <strong class="text-navy font-medium">${escapeHTML(n.importance || 'medium')}</strong></span>
             <div class="flex items-center gap-1">
-              <button onclick="toggleFlag('${n.id}', 'is_favorite')" class="px-2 py-1 rounded-lg hover:bg-slate-100" title="Favori">${n.is_favorite ? '⭐' : '☆'}</button>
-              <button onclick="toggleFlag('${n.id}', 'is_pinned')" class="px-2 py-1 rounded-lg hover:bg-slate-100" title="Épingler">📌</button>
+              <button onclick="toggleFlag('${n.id}', 'is_favorite')" class="px-1.5 py-1 rounded-lg hover:bg-slate-100" title="Favori">${n.is_favorite ? '⭐' : '☆'}</button>
+              <button onclick="toggleFlag('${n.id}', 'is_pinned')" class="px-1.5 py-1 rounded-lg hover:bg-slate-100" title="Épingler">📌</button>
               <button onclick="openEditor('${n.id}')" class="px-2 py-1 rounded-lg hover:bg-slate-100 text-navy font-medium">Modifier</button>
-              <button onclick="deleteNote('${n.id}')" class="px-2 py-1 rounded-lg hover:bg-red-50 text-red-600">Suppr.</button>
+              <button onclick="deleteNote('${n.id}')" class="px-2 py-1 rounded-lg hover:bg-red-50 text-red-600 font-medium">Suppr.</button>
             </div>
           </div>
         </article>
@@ -658,125 +617,72 @@
       return `
         <div class="space-y-6">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <form onsubmit="createSharedSpace(event)" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+            <form onsubmit="createSharedSpace(event)" class="bg-white/95 backdrop-blur border border-slate-200 rounded-3xl p-5 shadow-sm space-y-4">
               <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-slate-100 text-navy flex items-center justify-center font-bold text-base">👥</div>
+                <div class="w-10 h-10 rounded-xl bg-slate-100 text-navy flex items-center justify-center font-bold">👥</div>
                 <div>
                   <h2 class="text-base font-bold text-navy">Créer un espace partagé</h2>
-                  <p class="text-xs text-slate-500">Vous obtiendrez un lien ou un code à envoyer à ceux qui veulent partager des notes avec vous.</p>
+                  <p class="text-xs text-slate-500">Vous obtiendrez un lien ou un code à envoyer.</p>
                 </div>
               </div>
-              <input
-                name="spaceName"
-                type="text"
-                placeholder="Ex. Projet, Famille, Amis..."
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300"
-              />
+              <input name="spaceName" type="text" placeholder="Ex. Projet, Famille, Amis..." class="w-full px-4 py-2.5 rounded-full border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300" />
               <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
                 <input type="checkbox" name="includeSharedOnly" />
-                Inclure uniquement les notes cochées « Partagée » (sinon toutes mes notes principales)
+                Inclure uniquement les notes cochées « Partagée »
               </label>
-              <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-navy hover:bg-navy-light text-white text-sm font-medium transition">
-                + Créer l’espace
-              </button>
+              <button type="submit" class="w-full py-2.5 px-4 rounded-full btn-navy-glow text-sm font-medium transition">+ Créer l’espace</button>
             </form>
 
-            <form onsubmit="handleJoinForm(event)" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+            <form onsubmit="handleJoinForm(event)" class="bg-white/95 backdrop-blur border border-slate-200 rounded-3xl p-5 shadow-sm space-y-4">
               <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center font-bold text-base">🔗</div>
+                <div class="w-10 h-10 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center font-bold">🔗</div>
                 <div>
                   <h2 class="text-base font-bold text-navy">Rejoindre avec un code</h2>
-                  <p class="text-xs text-slate-500">Saisissez le code d’invitation ou le lien reçu pour charger les notes partagées.</p>
+                  <p class="text-xs text-slate-500">Colle le code ou le lien reçu pour charger les notes.</p>
                 </div>
               </div>
-              <input
-                name="joinCode"
-                type="text"
-                placeholder="Colle le code d’invitation ou le lien ici..."
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300"
-              />
-              <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-navy hover:bg-navy-light text-white text-sm font-medium transition">
-                Rejoindre
-              </button>
+              <input name="joinCode" type="text" placeholder="Colle le code d’invitation ou le lien ici..." class="w-full px-4 py-2.5 rounded-full border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300" />
+              <button type="submit" class="w-full py-2.5 px-4 rounded-full btn-navy-glow text-sm font-medium transition">Rejoindre</button>
             </form>
           </div>
 
-          ${
-            state.shareFeedback
-              ? `<div class="bg-orange-50 border border-orange-200 text-navy text-xs rounded-2xl px-4 py-3">${escapeHTML(state.shareFeedback)}</div>`
-              : ''
-          }
+          ${state.shareFeedback ? `<div class="bg-orange-50 border border-orange-200 text-navy text-xs rounded-2xl px-4 py-3">${escapeHTML(state.shareFeedback)}</div>` : ''}
 
-          ${
-            state.spaces.length
-              ? `
-                <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-sm">
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Espaces enregistrés :</span>
-                      ${state.spaces
-                        .map(
-                          (sp) => `
-                            <button
-                              onclick="state.activeSpaceId = '${sp.id}'; state.lastGeneratedCode = encodeSpacePayload(state.spaces.find(x => x.id === '${sp.id}')); state.lastGeneratedLink = buildShareLink(state.lastGeneratedCode); render();"
-                              class="px-3 py-1.5 rounded-xl text-xs font-medium border ${state.activeSpaceId === sp.id ? 'bg-navy text-white border-navy' : 'bg-slate-50 text-navy border-slate-200'}"
-                            >
-                              ${escapeHTML(sp.name)} (${sp.notes.length})
-                            </button>
-                          `
-                        )
-                        .join('')}
-                    </div>
-                    ${
-                      activeSpace
-                        ? `<button onclick="openEditor()" class="px-3.5 py-1.5 rounded-xl bg-navy hover:bg-navy-light text-white text-xs font-medium">+ Note dans « ${escapeHTML(activeSpace.name)} »</button>`
-                        : ''
-                    }
-                  </div>
-
-                  ${
-                    activeSpace
-                      ? `
-                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
-                          <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-xs font-semibold text-navy">Partager « ${escapeHTML(activeSpace.name)} »</span>
-                            <button onclick="refreshShareOutputForActiveSpace()" class="text-xs px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-navy hover:bg-slate-100">
-                              Mettre à jour le lien/code
-                            </button>
-                          </div>
-                          <div class="space-y-2">
-                            <label class="block text-[11px] text-slate-500">Lien d’invitation</label>
-                            <div class="flex gap-2">
-                              <input type="text" readonly value="${escapeHTML(state.lastGeneratedLink)}" class="flex-1 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-700" />
-                              <button onclick="copyText(state.lastGeneratedLink, 'Lien')" class="px-3 py-1.5 rounded-lg bg-navy hover:bg-navy-light text-white text-xs font-medium">Copier le lien</button>
-                            </div>
-                          </div>
-                          <div class="space-y-2">
-                            <label class="block text-[11px] text-slate-500">Code d’invitation</label>
-                            <div class="flex gap-2">
-                              <input type="text" readonly value="${escapeHTML(state.lastGeneratedCode)}" class="flex-1 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-mono text-slate-700" />
-                              <button onclick="copyText(state.lastGeneratedCode, 'Code')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-navy text-xs font-medium">Copier le code</button>
-                            </div>
-                          </div>
-                          <p class="text-[11px] text-slate-500">
-                            Mode sans serveur (0 €) : chacun travaille sur sa copie locale. Si tu modifies une note ici, clique sur « Mettre à jour le lien/code » et renvoie-le pour transmettre ta version.
-                          </p>
-                        </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                          ${
-                            spaceNotes.length
-                              ? spaceNotes.map(renderNoteCard).join('')
-                              : '<p class="col-span-full text-sm text-slate-500 text-center py-6">Aucune note dans cet espace pour l’instant.</p>'
-                          }
-                        </div>
-                      `
-                      : ''
-                  }
+          ${state.spaces.length ? `
+            <div class="bg-white/95 backdrop-blur border border-slate-200 rounded-3xl p-5 space-y-4 shadow-sm">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Espaces :</span>
+                  ${state.spaces.map((sp) => `
+                    <button onclick="state.activeSpaceId = '${sp.id}'; state.lastGeneratedCode = encodeSpacePayload(state.spaces.find(x => x.id === '${sp.id}')); state.lastGeneratedLink = buildShareLink(state.lastGeneratedCode); render();" class="px-3.5 py-1.5 rounded-full text-xs font-medium border transition ${state.activeSpaceId === sp.id ? 'bg-navy text-white border-navy' : 'bg-slate-50 text-navy border-slate-200'}">
+                      ${escapeHTML(sp.name)} (${sp.notes.length})
+                    </button>
+                  `).join('')}
                 </div>
-              `
-              : ''
-          }
+                ${activeSpace ? `<button onclick="openEditor()" class="px-4 py-1.5 rounded-full btn-navy-glow text-xs font-medium">+ Note dans « ${escapeHTML(activeSpace.name)} »</button>` : ''}
+              </div>
+
+              ${activeSpace ? `
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-semibold text-navy">Partager « ${escapeHTML(activeSpace.name)} »</span>
+                    <button onclick="refreshShareOutputForActiveSpace()" class="text-xs px-3 py-1 rounded-full bg-white border border-slate-200 text-navy hover:bg-slate-100">Mettre à jour</button>
+                  </div>
+                  <div class="flex gap-2">
+                    <input type="text" readonly value="${escapeHTML(state.lastGeneratedLink)}" class="flex-1 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-xs text-slate-700" />
+                    <button onclick="copyText(state.lastGeneratedLink, 'Lien')" class="px-3.5 py-1.5 rounded-full bg-navy text-white text-xs font-medium">Copier le lien</button>
+                  </div>
+                  <div class="flex gap-2">
+                    <input type="text" readonly value="${escapeHTML(state.lastGeneratedCode)}" class="flex-1 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-mono text-slate-700" />
+                    <button onclick="copyText(state.lastGeneratedCode, 'Code')" class="px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-navy text-xs font-medium">Copier le code</button>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  ${spaceNotes.length ? spaceNotes.map(renderNoteCard).join('') : '<p class="col-span-full text-sm text-slate-500 text-center py-6">Aucune note dans cet espace.</p>'}
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
         </div>
       `;
     }
@@ -790,18 +696,14 @@
       const filtered = mainNotes
         .filter((n) => {
           const q = state.search.toLowerCase();
-          const matchSearch =
-            !q ||
-            (n.title || '').toLowerCase().includes(q) ||
-            (n.content || '').toLowerCase().includes(q);
+          const matchSearch = !q || (n.title || '').toLowerCase().includes(q) || (n.content || '').toLowerCase().includes(q);
           const matchCat =
             state.filterCategory === 'all' ||
             (state.filterCategory === 'favorites' && n.is_favorite) ||
             (state.filterCategory === 'pinned' && n.is_pinned) ||
             (state.filterCategory === 'uncategorized' && !n.category_id) ||
             n.category_id === state.filterCategory;
-          const matchImp =
-            state.filterImportance === 'all' || (n.importance || 'medium') === state.filterImportance;
+          const matchImp = state.filterImportance === 'all' || (n.importance || 'medium') === state.filterImportance;
           return matchSearch && matchCat && matchImp;
         })
         .sort((a, b) => {
@@ -820,14 +722,13 @@
 
       const pinned = filtered.filter((n) => n.is_pinned);
       const others = filtered.filter((n) => !n.is_pinned);
-
       const poolForEdit = state.activeTab === 'shared' && activeSpace ? activeSpace.notes : state.notes;
       const editingNote = poolForEdit.find((n) => n.id === state.editingNoteId) || null;
 
       document.getElementById('app').innerHTML = `
-        <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200">
+        <header class="sticky top-0 z-20 bg-white/90 backdrop-blur-md shadow-sm">
           <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-3 pr-4 sm:border-r border-slate-200">
               ${renderAppLogo()}
               <div>
                 <h1 class="text-lg font-bold text-navy leading-tight">Mes Notes</h1>
@@ -835,33 +736,37 @@
               </div>
             </div>
             <div class="flex-1 flex flex-wrap items-center gap-2 sm:justify-end">
-              <input
-                type="text"
-                value="${escapeHTML(state.search)}"
-                oninput="state.search = this.value; render();"
-                placeholder="Rechercher..."
-                class="px-3 py-2 rounded-xl bg-slate-100 text-sm text-navy w-full sm:w-52 focus:outline-none focus:ring-2 focus:ring-slate-300"
-              />
-              <button onclick="toggleNotifications()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-navy">
+              <div class="relative flex-1 sm:max-w-xs">
+                <input
+                  type="text"
+                  value="${escapeHTML(state.search)}"
+                  oninput="state.search = this.value; render();"
+                  placeholder="🔍 Rechercher..."
+                  class="w-full px-4 py-2 rounded-full bg-slate-100/90 text-sm text-navy border border-slate-200/70 focus:outline-none focus:ring-2 focus:ring-orange-300"
+                />
+              </div>
+              <button onclick="toggleNotifications()" class="px-3.5 py-2 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-navy shadow-xs">
                 ${state.notificationsEnabled ? '🔔 Rappels actifs' : '🔕 Rappels off'}
               </button>
-              <button onclick="state.isCatOpen = true; render();" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-navy">
-                Catégories
+              <button onclick="state.isCatOpen = true; render();" class="px-3.5 py-2 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-navy shadow-xs">
+                ⊞ Catégories
               </button>
-              <button onclick="openEditor()" class="px-4 py-2 rounded-xl bg-navy hover:bg-navy-light text-white text-sm font-medium transition">
+              <button onclick="openEditor()" class="px-5 py-2 rounded-full btn-navy-glow text-sm font-medium transition">
                 + Nouvelle note
               </button>
+              <div class="w-9 h-9 rounded-full bg-navy text-white text-xs font-bold flex items-center justify-center shadow-xs shrink-0" title="Profil local">
+                M
+              </div>
             </div>
           </div>
-          <div class="w-full h-1.5 bg-sky-400"></div>
-          <div class="w-full h-1 bg-orange-500"></div>
+          <div class="w-full h-1 bg-gradient-to-r from-orange-500 via-orange-400 to-orange-500"></div>
         </header>
 
         <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
-          <div class="inline-flex p-1 bg-white border border-slate-200 rounded-2xl gap-1">
-            <button onclick="state.activeTab = 'mine'; render();" class="px-4 py-1.5 rounded-xl text-sm font-medium transition ${state.activeTab === 'mine' ? 'bg-navy text-white' : 'text-navy/70 hover:text-navy'}">Mes notes</button>
-            <button onclick="state.activeTab = 'quick'; render();" class="px-4 py-1.5 rounded-xl text-sm font-medium transition ${state.activeTab === 'quick' ? 'bg-navy text-white' : 'text-navy/70 hover:text-navy'}">Pense-bêtes (${quickNotes.length})</button>
-            <button onclick="state.activeTab = 'shared'; render();" class="px-4 py-1.5 rounded-xl text-sm font-medium transition ${state.activeTab === 'shared' ? 'bg-navy text-white' : 'text-navy/70 hover:text-navy'}">Partagées</button>
+          <div class="inline-flex p-1 bg-white/95 backdrop-blur border border-slate-200/80 rounded-full shadow-sm gap-1">
+            <button onclick="state.activeTab = 'mine'; render();" class="px-5 py-1.5 rounded-full text-sm font-medium transition ${state.activeTab === 'mine' ? 'tab-active-glow' : 'text-navy/75 hover:text-navy'}">Mes notes</button>
+            <button onclick="state.activeTab = 'quick'; render();" class="px-5 py-1.5 rounded-full text-sm font-medium transition ${state.activeTab === 'quick' ? 'tab-active-glow' : 'text-navy/75 hover:text-navy'}">Pense-bêtes (${quickNotes.length})</button>
+            <button onclick="state.activeTab = 'shared'; render();" class="px-5 py-1.5 rounded-full text-sm font-medium transition ${state.activeTab === 'shared' ? 'tab-active-glow' : 'text-navy/75 hover:text-navy'}">Partagées</button>
           </div>
 
           ${
@@ -869,48 +774,44 @@
               ? `
                 <div class="space-y-4">
                   <form onsubmit="addQuickNote(event)" class="flex gap-2">
-                    <input name="quickText" type="text" placeholder="Écrire un pense-bête rapide..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-navy" />
-                    <button type="submit" class="px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium transition">Ajouter</button>
+                    <input name="quickText" type="text" placeholder="Écrire un pense-bête rapide..." class="flex-1 px-4 py-2.5 rounded-full border border-slate-200 bg-white text-sm text-navy shadow-xs" />
+                    <button type="submit" class="px-5 py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium transition shadow-sm">Ajouter</button>
                   </form>
                   <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                    ${
-                      quickNotes.length
-                        ? quickNotes.map((q) => `
-                            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col justify-between gap-3">
-                              <p class="text-sm text-navy whitespace-pre-wrap">${escapeHTML(q.content || q.title)}</p>
-                              <div class="flex justify-end gap-2">
-                                <button onclick="convertQuickNote('${q.id}')" class="text-xs px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-navy">Convertir</button>
-                                <button onclick="deleteNote('${q.id}')" class="text-xs px-2.5 py-1 rounded-lg bg-white border border-red-200 text-red-600">Supprimer</button>
-                              </div>
-                            </div>
-                          `).join('')
-                        : '<p class="text-sm text-slate-500 col-span-full text-center py-8">Aucun pense-bête.</p>'
-                    }
+                    ${quickNotes.length ? quickNotes.map((q) => `
+                      <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col justify-between gap-3 shadow-xs">
+                        <p class="text-sm text-navy whitespace-pre-wrap">${escapeHTML(q.content || q.title)}</p>
+                        <div class="flex justify-end gap-2">
+                          <button onclick="convertQuickNote('${q.id}')" class="text-xs px-3 py-1 rounded-full bg-white border border-amber-200 text-navy">Convertir</button>
+                          <button onclick="deleteNote('${q.id}')" class="text-xs px-3 py-1 rounded-full bg-white border border-red-200 text-red-600">Supprimer</button>
+                        </div>
+                      </div>
+                    `).join('') : '<p class="text-sm text-slate-500 col-span-full text-center py-8">Aucun pense-bête.</p>'}
                   </div>
                 </div>
               `
               : state.activeTab === 'shared'
               ? renderSharedTab()
               : `
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div class="inline-flex bg-white border border-slate-200 rounded-xl p-1">
-                    <button onclick="state.viewMode = 'grid'; render();" class="px-3 py-1 rounded-lg text-xs font-medium ${state.viewMode === 'grid' ? 'bg-navy text-white' : 'text-navy/70'}">Grille</button>
-                    <button onclick="state.viewMode = 'calendar'; render();" class="px-3 py-1 rounded-lg text-xs font-medium ${state.viewMode === 'calendar' ? 'bg-navy text-white' : 'text-navy/70'}">Calendrier</button>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div class="inline-flex bg-white/95 border border-slate-200/80 rounded-full p-1 shadow-xs">
+                    <button onclick="state.viewMode = 'grid'; render();" class="px-4 py-1 rounded-full text-xs font-medium transition ${state.viewMode === 'grid' ? 'bg-navy text-white' : 'text-navy/75'}">Grille</button>
+                    <button onclick="state.viewMode = 'calendar'; render();" class="px-4 py-1 rounded-full text-xs font-medium transition ${state.viewMode === 'calendar' ? 'bg-navy text-white' : 'text-navy/75'}">Calendrier</button>
                   </div>
                   <div class="flex flex-wrap gap-2">
-                    <select onchange="state.filterImportance = this.value; render();" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs text-navy">
+                    <select onchange="state.filterImportance = this.value; render();" class="px-3.5 py-1.5 rounded-full border border-slate-200 bg-white text-xs text-navy shadow-xs">
                       <option value="all" ${state.filterImportance === 'all' ? 'selected' : ''}>Toutes priorités</option>
                       <option value="high" ${state.filterImportance === 'high' ? 'selected' : ''}>Haute</option>
                       <option value="medium" ${state.filterImportance === 'medium' ? 'selected' : ''}>Moyenne</option>
                       <option value="low" ${state.filterImportance === 'low' ? 'selected' : ''}>Basse</option>
                     </select>
-                    <select onchange="state.sortBy = this.value; render();" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs text-navy">
+                    <select onchange="state.sortBy = this.value; render();" class="px-3.5 py-1.5 rounded-full border border-slate-200 bg-white text-xs text-navy shadow-xs">
                       <option value="recent" ${state.sortBy === 'recent' ? 'selected' : ''}>Plus récentes</option>
                       <option value="oldest" ${state.sortBy === 'oldest' ? 'selected' : ''}>Plus anciennes</option>
                       <option value="importance" ${state.sortBy === 'importance' ? 'selected' : ''}>Par priorité</option>
                       <option value="title" ${state.sortBy === 'title' ? 'selected' : ''}>Par titre (A-Z)</option>
                     </select>
-                    <button onclick="state.displayMode = state.displayMode === 'compact' ? 'full' : 'compact'; saveState(); render();" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-navy">
+                    <button onclick="state.displayMode = state.displayMode === 'compact' ? 'full' : 'compact'; saveState(); render();" class="px-3.5 py-1.5 rounded-full border border-slate-200 bg-white text-xs font-medium text-navy shadow-xs">
                       ${state.displayMode === 'compact' ? 'Vue détaillée' : 'Vue compacte'}
                     </button>
                   </div>
@@ -923,15 +824,11 @@
                     { id: 'pinned', label: `Épinglées (${pinned.length})` },
                     { id: 'uncategorized', label: 'Sans catégorie' },
                     ...state.categories.map((c) => ({ id: c.id, label: `${c.icon || '📁'} ${c.name}` })),
-                  ]
-                    .map(
-                      (f) => `
-                        <button onclick="state.filterCategory = '${f.id}'; render();" class="px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap border transition ${state.filterCategory === f.id ? 'bg-navy text-white border-navy' : 'bg-white text-navy border-slate-200 hover:bg-slate-50'}">
-                          ${escapeHTML(f.label)}
-                        </button>
-                      `
-                    )
-                    .join('')}
+                  ].map((f) => `
+                    <button onclick="state.filterCategory = '${f.id}'; render();" class="px-4 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border transition shadow-xs ${state.filterCategory === f.id ? 'bg-navy text-white border-navy' : 'bg-white/95 text-navy border-slate-200 hover:bg-slate-50'}">
+                      ${escapeHTML(f.label)}
+                    </button>
+                  `).join('')}
                 </div>
 
                 ${
@@ -940,22 +837,30 @@
                     : filtered.length
                     ? `
                       <div class="space-y-6">
-                        ${
-                          pinned.length
-                            ? `<section class="space-y-2"><h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Épinglées</h2><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">${pinned.map(renderNoteCard).join('')}</div></section>`
-                            : ''
-                        }
-                        ${
-                          others.length
-                            ? `<section class="space-y-2"><h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Autres notes</h2><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">${others.map(renderNoteCard).join('')}</div></section>`
-                            : ''
-                        }
+                        ${pinned.length ? `
+                          <section class="space-y-3">
+                            <h2 class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-navy/80">
+                              <span class="w-1 h-4 rounded-full bg-orange-500 inline-block"></span>
+                              Épinglées
+                            </h2>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">${pinned.map(renderNoteCard).join('')}</div>
+                          </section>
+                        ` : ''}
+                        ${others.length ? `
+                          <section class="space-y-3">
+                            <h2 class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-navy/80">
+                              <span class="w-1 h-4 rounded-full bg-orange-500 inline-block"></span>
+                              Autres notes
+                            </h2>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">${others.map(renderNoteCard).join('')}</div>
+                          </section>
+                        ` : ''}
                       </div>
                     `
                     : `
-                      <div class="bg-white border border-slate-200 rounded-2xl p-10 text-center space-y-3">
+                      <div class="bg-white/95 border border-slate-200 rounded-3xl p-10 text-center space-y-3 shadow-sm">
                         <p class="font-medium text-navy">Aucune note à afficher</p>
-                        <button onclick="openEditor()" class="px-4 py-2 rounded-xl bg-navy hover:bg-navy-light text-white text-sm">+ Créer une note</button>
+                        <button onclick="openEditor()" class="px-5 py-2 rounded-full btn-navy-glow text-sm">+ Créer une note</button>
                       </div>
                     `
                 }
@@ -963,78 +868,66 @@
           }
         </main>
 
-        ${
-          state.isEditorOpen
-            ? `
-              <div class="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
-                <form onsubmit="handleSaveNote(event)" class="bg-white border border-slate-200 rounded-2xl w-full max-w-lg p-5 shadow-xl space-y-4">
-                  <div class="flex items-center justify-between">
-                    <h2 class="text-lg font-bold text-navy">${editingNote ? 'Modifier la note' : 'Nouvelle note'}</h2>
-                    <button type="button" onclick="closeEditor()" class="px-2 py-1 rounded-lg hover:bg-slate-100 text-navy">✕</button>
-                  </div>
-                  <input name="title" type="text" value="${escapeHTML(editingNote?.title || '')}" placeholder="Titre..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-navy" />
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <select name="category_id" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white text-navy">
-                      <option value="">Sans catégorie</option>
-                      ${state.categories.map((c) => `<option value="${c.id}" ${editingNote?.category_id === c.id ? 'selected' : ''}>${escapeHTML(c.icon || '📁')} ${escapeHTML(c.name)}</option>`).join('')}
-                    </select>
-                    <select name="importance" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white text-navy">
-                      <option value="low" ${(editingNote?.importance || 'medium') === 'low' ? 'selected' : ''}>Priorité basse</option>
-                      <option value="medium" ${(editingNote?.importance || 'medium') === 'medium' ? 'selected' : ''}>Priorité moyenne</option>
-                      <option value="high" ${(editingNote?.importance || 'medium') === 'high' ? 'selected' : ''}>Priorité haute</option>
-                    </select>
-                  </div>
-                  <textarea name="content" rows="5" placeholder="Écris ta note..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-navy">${escapeHTML(editingNote?.content || '')}</textarea>
-                  <div>
-                    <label class="block text-xs text-slate-500 mb-1">Rappel (optionnel)</label>
-                    <input name="reminder_at" type="datetime-local" value="${editingNote?.reminder_at ? editingNote.reminder_at.slice(0, 16) : state.defaultDate ? state.defaultDate + 'T09:00' : ''}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-navy" />
-                  </div>
-                  <div class="flex flex-wrap gap-4 text-sm text-navy">
-                    <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="is_pinned" ${editingNote?.is_pinned ? 'checked' : ''} /> Épingler</label>
-                    <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="is_favorite" ${editingNote?.is_favorite ? 'checked' : ''} /> Favori</label>
-                    <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="is_shared" ${editingNote?.is_shared ? 'checked' : ''} /> Partagée</label>
-                  </div>
-                  <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" onclick="closeEditor()" class="px-4 py-2 rounded-xl border border-slate-200 text-sm text-navy">Annuler</button>
-                    <button type="submit" class="px-4 py-2 rounded-xl bg-navy hover:bg-navy-light text-white text-sm font-medium">Enregistrer</button>
-                  </div>
-                </form>
+        ${state.isEditorOpen ? `
+          <div class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+            <form onsubmit="handleSaveNote(event)" class="bg-white border border-slate-200 rounded-3xl w-full max-w-lg p-6 shadow-xl space-y-4">
+              <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-navy">${editingNote ? 'Modifier la note' : 'Nouvelle note'}</h2>
+                <button type="button" onclick="closeEditor()" class="w-8 h-8 rounded-full hover:bg-slate-100 text-navy">✕</button>
               </div>
-            `
-            : ''
-        }
+              <input name="title" type="text" value="${escapeHTML(editingNote?.title || '')}" placeholder="Titre..." class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm text-navy" />
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <select name="category_id" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white text-navy">
+                  <option value="">Sans catégorie</option>
+                  ${state.categories.map((c) => `<option value="${c.id}" ${editingNote?.category_id === c.id ? 'selected' : ''}>${escapeHTML(c.icon || '📁')} ${escapeHTML(c.name)}</option>`).join('')}
+                </select>
+                <select name="importance" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white text-navy">
+                  <option value="low" ${(editingNote?.importance || 'medium') === 'low' ? 'selected' : ''}>Priorité basse</option>
+                  <option value="medium" ${(editingNote?.importance || 'medium') === 'medium' ? 'selected' : ''}>Priorité moyenne</option>
+                  <option value="high" ${(editingNote?.importance || 'medium') === 'high' ? 'selected' : ''}>Priorité haute</option>
+                </select>
+              </div>
+              <textarea name="content" rows="5" placeholder="Écris ta note..." class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm text-navy">${escapeHTML(editingNote?.content || '')}</textarea>
+              <div>
+                <label class="block text-xs text-slate-500 mb-1">Rappel (optionnel)</label>
+                <input name="reminder_at" type="datetime-local" value="${editingNote?.reminder_at ? editingNote.reminder_at.slice(0, 16) : state.defaultDate ? state.defaultDate + 'T09:00' : ''}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-navy" />
+              </div>
+              <div class="flex flex-wrap gap-4 text-sm text-navy">
+                <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="is_pinned" ${editingNote?.is_pinned ? 'checked' : ''} /> Épingler</label>
+                <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="is_favorite" ${editingNote?.is_favorite ? 'checked' : ''} /> Favori</label>
+                <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="is_shared" ${editingNote?.is_shared ? 'checked' : ''} /> Partagée</label>
+              </div>
+              <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeEditor()" class="px-4 py-2 rounded-full border border-slate-200 text-sm text-navy">Annuler</button>
+                <button type="submit" class="px-5 py-2 rounded-full btn-navy-glow text-sm font-medium">Enregistrer</button>
+              </div>
+            </form>
+          </div>
+        ` : ''}
 
-        ${
-          state.isCatOpen
-            ? `
-              <div class="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
-                <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-5 shadow-xl space-y-4">
-                  <div class="flex items-center justify-between">
-                    <h2 class="text-lg font-bold text-navy">Catégories</h2>
-                    <button type="button" onclick="state.isCatOpen = false; render();" class="px-2 py-1 rounded-lg hover:bg-slate-100 text-navy">✕</button>
-                  </div>
-                  <form onsubmit="addCategory(event)" class="flex gap-2">
-                    <input name="catIcon" type="text" value="📁" class="w-14 px-2 py-2 rounded-xl border border-slate-200 text-center text-sm text-navy" />
-                    <input name="catName" type="text" placeholder="Nouvelle catégorie..." class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm text-navy" />
-                    <button type="submit" class="px-3 py-2 rounded-xl bg-navy hover:bg-navy-light text-white text-sm font-medium">Ajouter</button>
-                  </form>
-                  <div class="space-y-2 max-h-60 overflow-y-auto">
-                    ${state.categories
-                      .map(
-                        (c) => `
-                          <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 text-sm text-navy">
-                            <span>${escapeHTML(c.icon || '📁')} ${escapeHTML(c.name)}</span>
-                            <button onclick="deleteCategory('${c.id}')" class="text-red-600 text-xs">Suppr.</button>
-                          </div>
-                        `
-                      )
-                      .join('')}
-                  </div>
-                </div>
+        ${state.isCatOpen ? `
+          <div class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+            <div class="bg-white border border-slate-200 rounded-3xl w-full max-w-md p-6 shadow-xl space-y-4">
+              <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-navy">Catégories</h2>
+                <button type="button" onclick="state.isCatOpen = false; render();" class="w-8 h-8 rounded-full hover:bg-slate-100 text-navy">✕</button>
               </div>
-            `
-            : ''
-        }
+              <form onsubmit="addCategory(event)" class="flex gap-2">
+                <input name="catIcon" type="text" value="📁" class="w-14 px-2 py-2 rounded-full border border-slate-200 text-center text-sm text-navy" />
+                <input name="catName" type="text" placeholder="Nouvelle catégorie..." class="flex-1 px-4 py-2 rounded-full border border-slate-200 text-sm text-navy" />
+                <button type="submit" class="px-4 py-2 rounded-full btn-navy-glow text-sm font-medium">Ajouter</button>
+              </form>
+              <div class="space-y-2 max-h-60 overflow-y-auto">
+                ${state.categories.map((c) => `
+                  <div class="flex items-center justify-between px-4 py-2 rounded-full bg-slate-50 text-sm text-navy">
+                    <span>${escapeHTML(c.icon || '📁')} ${escapeHTML(c.name)}</span>
+                    <button onclick="deleteCategory('${c.id}')" class="text-red-600 text-xs font-medium">Suppr.</button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        ` : ''}
       `;
     }
 
