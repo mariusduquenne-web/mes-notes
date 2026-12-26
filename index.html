@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mes Notes</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <div id="app"></div>
+
+  <script>
+    const NOTES_KEY = 'mes_notes_local_items_v1';
+    const CATS_KEY = 'mes_notes_local_categories_v1';
+    const DISPLAY_KEY = 'notes_display_mode';
+    const NOTIF_KEY = 'notes_notifications_enabled';
+
+    const DEFAULT_CATS = [
+      { id: 'cat-idees', name: 'Idées', icon: '💡' },
+      { id: 'cat-cours', name: 'Cours', icon: '📚' },
+      { id: 'cat-projets', name: 'Projets', icon: '🚀' },
+    ];
+
+    const DEFAULT_NOTES = [
+      {
+        id: 'note-1',
+        title: 'Bienvenue dans Mes Notes',
+        content: 'Tes notes sont enregistrées dans ton navigateur. Tu peux les modifier, les épingler ou ajouter des rappels.',
+        category_id: 'cat-idees',
+        importance: 'medium',
+        is_pinned: true,
+        is_favorite: true,
+        is_quick: false,
+        is_shared: false,
+        reminder_at: '',
+        reminder_sent: false,
+        updated_date: new Date().toISOString(),
+      },
+    ];
+
+    let state = {
+      notes: loadJSON(NOTES_KEY, DEFAULT_NOTES),
+      categories: loadJSON(CATS_KEY, DEFAULT_CATS),
+      displayMode: localStorage.getItem(DISPLAY_KEY) || 'full',
+      notificationsEnabled: localStorage.getItem(NOTIF_KEY) !== '0',
+      activeTab: 'mine', // mine | quick | shared
+      viewMode: 'grid', // grid | calendar
+      search: '',
+      filterCategory: 'all',
+      filterImportance: 'all',
+      sortBy: 'recent',
+      editingNoteId: null,
+      defaultDate: null,
+      isEditorOpen: false,
+      isCatOpen: false,
+    };
+
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(NOTES_KEY, JSON.stringify(state.notes));
+      localStorage.setItem(CATS_KEY, JSON.stringify(state.categories));
+      localStorage.setItem(DISPLAY_KEY, state.displayMode);
+      localStorage.setItem(NOTIF_KEY, state.notificationsEnabled ? '1' : '0');
+    }
+
+    function escapeHTML(str = '') {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function getCategory(id) {
+      return state.categories.find((c) => c.id === id);
+    }
+
+    function openEditor(noteId = null, defaultDate = null) {
+      state.editingNoteId = noteId;
+      state.defaultDate = defaultDate;
+      state.isEditorOpen = true;
+      render();
+    }
+
+    function closeEditor() {
+      state.editingNoteId = null;
+      state.defaultDate = null;
+      state.isEditorOpen = false;
+      render();
+    }
+
+    function handleSaveNote(e) {
+      e.preventDefault();
+      const form = e.target;
+      const title = form.title.value.trim();
+      const content = form.content.value.trim();
+      if (!title && !content) return;
+
+      const reminderRaw = form.reminder_at.value;
+      const payload = {
+        title: title || 'Sans titre',
+        content,
+        category_id: form.category_id.value || null,
+        importance: form.importance.value,
+        is_favorite: form.is_favorite.checked,
+        is_pinned: form.is_pinned.checked,
+        is_shared: form.is_shared.checked,
+        reminder_at: reminderRaw ? new Date(reminderRaw).toISOString() : '',
+        reminder_sent: false,
+        is_quick: false,
+        updated_date: new Date().toISOString(),
+      };
+
+      if (state.editingNoteId) {
+        state.notes = state.notes.map((n) =>
+          n.id === state.editingNoteId ? { ...n, ...payload } : n
+        );
+      } else {
+        state.notes.unshift({
+          ...payload,
+          id: 'note-' + Date.now(),
+          created_date: payload.updated_date,
+        });
+      }
+
+      saveState();
+      closeEditor();
+    }
+
+    function deleteNote(id) {
+      if (!confirm('Supprimer cette note ?')) return;
+      state.notes = state.notes.filter((n) => n.id !== id);
+      saveState();
+      render();
+    }
+
+    function toggleFlag(id, field) {
+      state.notes = state.notes.map((n) =>
+        n.id === id ? { ...n, [field]: !n[field], updated_date: new Date().toISOString() } : n
+      );
+      saveState();
+      render();
+    }
+
+    function addQuickNote(e) {
+      e.preventDefault();
+      const input = e.target.quickText;
+      const text = input.value.trim();
+      if (!text) return;
+      const now = new Date().toISOString();
+      state.notes.unshift({
+        id: 'quick-' + Date.now(),
+        title: text.slice(0, 80),
+        content: text,
+        is_quick: true,
+        is_pinned: false,
+        is_favorite: false,
+        is_shared: false,
+        importance: 'medium',
+        created_date: now,
+        updated_date: now,
+      });
+      input.value = '';
+      saveState();
+      render();
+    }
+
+    function convertQuickNote(id) {
+      state.notes = state.notes.map((n) => {
+        if (n.id !== id) return n;
+        const text = n.content || n.title || '';
+        return {
+          ...n,
+          is_quick: false,
+          title: text.slice(0, 80) || 'Note',
+          content: text.length > 80 ? text : '',
+          updated_date: new Date().toISOString(),
+        };
+      });
+      saveState();
+      render();
+    }
+
+    function addCategory(e) {
+      e.preventDefault();
+      const icon = e.target.catIcon.value.trim() || '📁';
+      const name = e.target.catName.value.trim();
+      if (!name) return;
+      state.categories.push({ id: 'cat-' + Date.now(), name, icon });
+      e.target.catName.value = '';
+      saveState();
+      render();
+    }
+
+    function deleteCategory(id) {
+      state.categories = state.categories.filter((c) => c.id !== id);
+      if (state.filterCategory === id) state.filterCategory = 'all';
+      saveState();
+      render();
+    }
+
+    function toggleNotifications() {
+      state.notificationsEnabled = !state.notificationsEnabled;
+      if (state.notificationsEnabled && 'Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission();
+      }
+      saveState();
+      render();
+    }
+
+    setInterval(() => {
+      if (!state.notificationsEnabled) return;
+      const now = Date.now();
+      let changed = false;
+      state.notes.forEach((n) => {
+        if (n.reminder_at && !n.reminder_sent) {
+          const t = new Date(n.reminder_at).getTime();
+          if (!Number.isNaN(t) && t <= now) {
+            if ('Notification' in window && Notification.permission === 'granted') {
+              new Notification('Rappel - Mes Notes', { body: n.title || n.content || 'Rappel' });
+            } else {
+              alert('Rappel : ' + (n.title || n.content || 'Note'));
+            }
+            n.reminder_sent = true;
+            changed = true;
+          }
+        }
+      });
+      if (changed) saveState();
+    }, 15000);
+
+    function renderNoteCard(n) {
+      const cat = getCategory(n.category_id);
+      const badge = cat ? `${escapeHTML(cat.icon || '📁')} ${escapeHTML(cat.name)}` : 'Sans catégorie';
+      return `
+        <article class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <h3 class="font-semibold text-slate-800 break-words">
+                ${n.is_pinned ? '📌 ' : ''}${escapeHTML(n.title || 'Sans titre')}
+              </h3>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 shrink-0">${badge}</span>
+            </div>
+            ${
+              state.displayMode !== 'compact'
+                ? `<p class="text-sm text-slate-600 whitespace-pre-wrap break-words line-clamp-4">${escapeHTML(n.content || '')}</p>`
+                : ''
+            }
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs text-slate-500">
+            <span>Priorité : ${escapeHTML(n.importance || 'medium')}</span>
+            <div class="flex items-center gap-1">
+              <button onclick="toggleFlag('${n.id}', 'is_favorite')" class="px-2 py-1 rounded-lg hover:bg-slate-100" title="Favori">${n.is_favorite ? '⭐' : '☆'}</button>
+              <button onclick="toggleFlag('${n.id}', 'is_pinned')" class="px-2 py-1 rounded-lg hover:bg-slate-100" title="Épingler">📌</button>
+              <button onclick="openEditor('${n.id}')" class="px-2 py-1 rounded-lg hover:bg-slate-100 text-slate-700">Modifier</button>
+              <button onclick="deleteNote('${n.id}')" class="px-2 py-1 rounded-lg hover:bg-red-50 text-red-600">Suppr.</button>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function render() {
+      const mainNotes = state.notes.filter((n) => !n.is_quick);
+      const quickNotes = state.notes.filter((n) => n.is_quick);
+      const favNotes = mainNotes.filter((n) => n.is_favorite);
+
+      const filtered = mainNotes
+        .filter((n) => {
+          const q = state.search.toLowerCase();
+          const matchSearch =
+            !q ||
+            (n.title || '').toLowerCase().includes(q) ||
+            (n.content || '').toLowerCase().includes(q);
+          const matchCat =
+            state.filterCategory === 'all' ||
+            (state.filterCategory === 'favorites' && n.is_favorite) ||
+            (state.filterCategory === 'pinned' && n.is_pinned) ||
+            (state.filterCategory === 'uncategorized' && !n.category_id) ||
+            n.category_id === state.filterCategory;
+          const matchImp =
+            state.filterImportance === 'all' || (n.importance || 'medium') === state.filterImportance;
+          return matchSearch && matchCat && matchImp;
+        })
+        .sort((a, b) => {
+          if (a.is_pinned && !b.is_pinned) return -1;
+          if (!a.is_pinned && b.is_pinned) return 1;
+          const dA = new Date(a.updated_date || a.created_date || 0).getTime();
+          const dB = new Date(b.updated_date || b.created_date || 0).getTime();
+          if (state.sortBy === 'oldest') return dA - dB;
+          if (state.sortBy === 'title') return (a.title || '').localeCompare(b.title || '', 'fr');
+          if (state.sortBy === 'importance') {
+            const rank = { high: 0, medium: 1, low: 2 };
+            return (rank[a.importance || 'medium'] ?? 1) - (rank[b.importance || 'medium'] ?? 1);
+          }
+          return dB - dA;
+        });
+
+      const pinned = filtered.filter((n) => n.is_pinned);
+      const others = filtered.filter((n) => !n.is_pinned);
+      const editingNote = state.notes.find((n) => n.id === state.editingNoteId) || null;
+
+      document.getElementById('app').innerHTML = `
+        <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200">
+          <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-slate-900 text-orange-400 flex items-center justify-center font-bold text-lg">N</div>
+              <div>
+                <h1 class="text-lg font-bold text-slate-800 leading-tight">Mes Notes</h1>
+                <p class="text-xs text-slate-500">${mainNotes.length} note${mainNotes.length > 1 ? 's' : ''}</p>
+              </div>
+            </div>
+            <div class="flex-1 flex flex-wrap items-center gap-2 sm:justify-end">
+              <input
+                type="text"
+                value="${escapeHTML(state.search)}"
+                oninput="state.search = this.value; render();"
+                placeholder="Rechercher..."
+                class="px-3 py-2 rounded-xl bg-slate-100 text-sm w-full sm:w-52 focus:outline-none focus:ring-2 focus:ring-slate-300"
+              />
+              <button onclick="toggleNotifications()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium">
+                ${state.notificationsEnabled ? '🔔 Rappels actifs' : '🔕 Rappels off'}
+              </button>
+              <button onclick="state.isCatOpen = true; render();" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium">
+                Catégories
+              </button>
+              <button onclick="openEditor()" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-sm font-medium hover:bg-slate-700">
+                + Nouvelle note
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+          <div class="inline-flex p-1 bg-white border border-slate-200 rounded-2xl gap-1">
+            <button onclick="state.activeTab = 'mine'; render();" class="px-4 py-1.5 rounded-xl text-sm font-medium ${state.activeTab === 'mine' ? 'bg-slate-800 text-white' : 'text-slate-600'}">Mes notes</button>
+            <button onclick="state.activeTab = 'quick'; render();" class="px-4 py-1.5 rounded-xl text-sm font-medium ${state.activeTab === 'quick' ? 'bg-slate-800 text-white' : 'text-slate-600'}">Pense-bêtes (${quickNotes.length})</button>
+            <button onclick="state.activeTab = 'shared'; render();" class="px-4 py-1.5 rounded-xl text-sm font-medium ${state.activeTab === 'shared' ? 'bg-slate-800 text-white' : 'text-slate-600'}">Partagées</button>
+          </div>
+
+          ${
+            state.activeTab === 'quick'
+              ? `
+                <div class="space-y-4">
+                  <form onsubmit="addQuickNote(event)" class="flex gap-2">
+                    <input name="quickText" type="text" placeholder="Écrire un pense-bête rapide..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm" />
+                    <button type="submit" class="px-4 py-2.5 rounded-xl bg-orange-500 text-white text-sm font-medium">Ajouter</button>
+                  </form>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                    ${
+                      quickNotes.length
+                        ? quickNotes.map((q) => `
+                            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col justify-between gap-3">
+                              <p class="text-sm text-slate-800 whitespace-pre-wrap">${escapeHTML(q.content || q.title)}</p>
+                              <div class="flex justify-end gap-2">
+                                <button onclick="convertQuickNote('${q.id}')" class="text-xs px-2.5 py-1 rounded-lg bg-white border border-amber-200">Convertir</button>
+                                <button onclick="deleteNote('${q.id}')" class="text-xs px-2.5 py-1 rounded-lg bg-white border border-red-200 text-red-600">Supprimer</button>
+                              </div>
+                            </div>
+                          `).join('')
+                        : '<p class="text-sm text-slate-500 col-span-full text-center py-8">Aucun pense-bête.</p>'
+                    }
+                  </div>
+                </div>
+              `
+              : state.activeTab === 'shared'
+              ? `
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  ${
+                    mainNotes.filter((n) => n.is_shared).length
+                      ? mainNotes.filter((n) => n.is_shared).map(renderNoteCard).join('')
+                      : '<div class="col-span-full bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">Aucune note marquée comme partagée pour le moment.</div>'
+                  }
+                </div>
+              `
+              : `
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="inline-flex bg-white border border-slate-200 rounded-xl p-1">
+                    <button onclick="state.viewMode = 'grid'; render();" class="px-3 py-1 rounded-lg text-xs font-medium ${state.viewMode === 'grid' ? 'bg-slate-100 text-slate-900' : 'text-slate-500'}">Grille</button>
+                    <button onclick="state.viewMode = 'calendar'; render();" class="px-3 py-1 rounded-lg text-xs font-medium ${state.viewMode === 'calendar' ? 'bg-slate-100 text-slate-900' : 'text-slate-500'}">Rappels / Calendrier</button>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    <select onchange="state.filterImportance = this.value; render();" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs">
+                      <option value="all" ${state.filterImportance === 'all' ? 'selected' : ''}>Toutes priorités</option>
+                      <option value="high" ${state.filterImportance === 'high' ? 'selected' : ''}>Haute</option>
+                      <option value="medium" ${state.filterImportance === 'medium' ? 'selected' : ''}>Moyenne</option>
+                      <option value="low" ${state.filterImportance === 'low' ? 'selected' : ''}>Basse</option>
+                    </select>
+                    <select onchange="state.sortBy = this.value; render();" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs">
+                      <option value="recent" ${state.sortBy === 'recent' ? 'selected' : ''}>Plus récentes</option>
+                      <option value="oldest" ${state.sortBy === 'oldest' ? 'selected' : ''}>Plus anciennes</option>
+                      <option value="importance" ${state.sortBy === 'importance' ? 'selected' : ''}>Par priorité</option>
+                      <option value="title" ${state.sortBy === 'title' ? 'selected' : ''}>Par titre (A-Z)</option>
+                    </select>
+                    <button onclick="state.displayMode = state.displayMode === 'compact' ? 'full' : 'compact'; saveState(); render();" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium">
+                      ${state.displayMode === 'compact' ? 'Vue détaillée' : 'Vue compacte'}
+                    </button>
+                  </div>
+                </div>
+
+                <div class="flex gap-2 overflow-x-auto pb-1">
+                  ${[
+                    { id: 'all', label: `Toutes (${mainNotes.length})` },
+                    { id: 'favorites', label: `Favorites (${favNotes.length})` },
+                    { id: 'pinned', label: `Épinglées (${pinned.length})` },
+                    { id: 'uncategorized', label: 'Sans catégorie' },
+                    ...state.categories.map((c) => ({ id: c.id, label: `${c.icon || '📁'} ${c.name}` })),
+                  ]
+                    .map(
+                      (f) => `
+                        <button onclick="state.filterCategory = '${f.id}'; render();" class="px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap border ${state.filterCategory === f.id ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-700 border-slate-200'}">
+                          ${escapeHTML(f.label)}
+                        </button>
+                      `
+                    )
+                    .join('')}
+                </div>
+
+                ${
+                  state.viewMode === 'calendar'
+                    ? `
+                      <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
+                        <div class="flex items-center justify-between">
+                          <h2 class="font-semibold text-slate-800">Notes avec rappel</h2>
+                          <button onclick="openEditor(null, new Date().toISOString().slice(0, 10))" class="text-xs px-3 py-1.5 rounded-xl bg-slate-800 text-white">+ Rappel aujourd'hui</button>
+                        </div>
+                        ${
+                          filtered.filter((n) => n.reminder_at).length
+                            ? filtered
+                                .filter((n) => n.reminder_at)
+                                .map(
+                                  (n) => `
+                                    <button onclick="openEditor('${n.id}')" class="w-full text-left flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-slate-100">
+                                      <span class="text-sm font-medium text-slate-800">${escapeHTML(n.title || 'Sans titre')}</span>
+                                      <span class="text-xs text-slate-500">${new Date(n.reminder_at).toLocaleString('fr-FR')}</span>
+                                    </button>
+                                  `
+                                )
+                                .join('')
+                            : '<p class="text-sm text-slate-500">Aucun rappel programmé.</p>'
+                        }
+                      </div>
+                    `
+                    : filtered.length
+                    ? `
+                      <div class="space-y-6">
+                        ${
+                          pinned.length
+                            ? `<section class="space-y-2"><h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Épinglées</h2><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">${pinned.map(renderNoteCard).join('')}</div></section>`
+                            : ''
+                        }
+                        ${
+                          others.length
+                            ? `<section class="space-y-2"><h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Autres notes</h2><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">${others.map(renderNoteCard).join('')}</div></section>`
+                            : ''
+                        }
+                      </div>
+                    `
+                    : `
+                      <div class="bg-white border border-slate-200 rounded-2xl p-10 text-center space-y-3">
+                        <p class="font-medium text-slate-700">Aucune note à afficher</p>
+                        <button onclick="openEditor()" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-sm">+ Créer une note</button>
+                      </div>
+                    `
+                }
+              `
+          }
+        </main>
+
+        ${
+          state.isEditorOpen
+            ? `
+              <div class="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
+                <form onsubmit="handleSaveNote(event)" class="bg-white border border-slate-200 rounded-2xl w-full max-w-lg p-5 shadow-xl space-y-4">
+                  <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-bold text-slate-800">${editingNote ? 'Modifier la note' : 'Nouvelle note'}</h2>
+                    <button type="button" onclick="closeEditor()" class="px-2 py-1 rounded-lg hover:bg-slate-100">✕</button>
+                  </div>
+                  <input name="title" type="text" value="${escapeHTML(editingNote?.title || '')}" placeholder="Titre..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <select name="category_id" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                      <option value="">Sans catégorie</option>
+                      ${state.categories.map((c) => `<option value="${c.id}" ${editingNote?.category_id === c.id ? 'selected' : ''}>${escapeHTML(c.icon || '📁')} ${escapeHTML(c.name)}</option>`).join('')}
+                    </select>
+                    <select name="importance" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                      <option value="low" ${(editingNote?.importance || 'medium') === 'low' ? 'selected' : ''}>Priorité basse</option>
+                      <option value="medium" ${(editingNote?.importance || 'medium') === 'medium' ? 'selected' : ''}>Priorité moyenne</option>
+                      <option value="high" ${(editingNote?.importance || 'medium') === 'high' ? 'selected' : ''}>Priorité haute</option>
+                    </select>
+                  </div>
+                  <textarea name="content" rows="5" placeholder="Écris ta note..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">${escapeHTML(editingNote?.content || '')}</textarea>
+                  <div>
+                    <label class="block text-xs text-slate-500 mb-1">Rappel (optionnel)</label>
+                    <input name="reminder_at" type="datetime-local" value="${editingNote?.reminder_at ? editingNote.reminder_at.slice(0, 16) : state.defaultDate ? state.defaultDate + 'T09:00' : ''}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                  </div>
+                  <div class="flex flex-wrap gap-4 text-sm text-slate-700">
+                    <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="is_pinned" ${editingNote?.is_pinned ? 'checked' : ''} /> Épingler</label>
+                    <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="is_favorite" ${editingNote?.is_favorite ? 'checked' : ''} /> Favori</label>
+                    <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="is_shared" ${editingNote?.is_shared ? 'checked' : ''} /> Partagée</label>
+                  </div>
+                  <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeEditor()" class="px-4 py-2 rounded-xl border border-slate-200 text-sm">Annuler</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-sm font-medium">Enregistrer</button>
+                  </div>
+                </form>
+              </div>
+            `
+            : ''
+        }
+
+        ${
+          state.isCatOpen
+            ? `
+              <div class="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
+                <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-5 shadow-xl space-y-4">
+                  <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-bold text-slate-800">Catégories</h2>
+                    <button type="button" onclick="state.isCatOpen = false; render();" class="px-2 py-1 rounded-lg hover:bg-slate-100">✕</button>
+                  </div>
+                  <form onsubmit="addCategory(event)" class="flex gap-2">
+                    <input name="catIcon" type="text" value="📁" class="w-14 px-2 py-2 rounded-xl border border-slate-200 text-center text-sm" />
+                    <input name="catName" type="text" placeholder="Nouvelle catégorie..." class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                    <button type="submit" class="px-3 py-2 rounded-xl bg-slate-800 text-white text-sm font-medium">Ajouter</button>
+                  </form>
+                  <div class="space-y-2 max-h-60 overflow-y-auto">
+                    ${state.categories
+                      .map(
+                        (c) => `
+                          <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 text-sm">
+                            <span>${escapeHTML(c.icon || '📁')} ${escapeHTML(c.name)}</span>
+                            <button onclick="deleteCategory('${c.id}')" class="text-red-600 text-xs">Suppr.</button>
+                          </div>
+                        `
+                      )
+                      .join('')}
+                  </div>
+                </div>
+              </div>
+            `
+            : ''
+        }
+      `;
+    }
+
+    render();
+  </script>
+</body>
+</html>
